@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Single-File Scroll Counter</title>
+    <style>
+        /* CSS: Crucial for making the page scrollable inside the embed */
+        body {
+            /* Make the content height large enough to require scrolling */
+            height: 300vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            font-family: sans-serif;
+            background-color: #f0f0f0;
+            padding-top: 100px;
+        }
+
+        .placeholder {
+            height: 100vh;
+            /* Large buffer to push the counter down */
+            width: 80%;
+            margin-bottom: 50px;
+            background-color: #e9ecef;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            text-align: center;
+        }
+
+        .count-number {
+            font-size: 6rem;
+            font-weight: bold;
+            color: #007bff;
+            padding: 20px;
+            background-color: white;
+            border: 3px solid #007bff;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="placeholder">
+        Scroll Down to Trigger the Animation! (This buffer is 100vh high)
+    </div>
+
+    <div class="count-number" data-target="4200">0</div>
+
+    <div class="placeholder" style="height: 50vh; margin-top: 50px; flex-direction: column;">
+        Animation Complete. More content below.
+        <button id="reset-btn" style="margin-top: 20px; padding: 10px 20px; font-size: 1rem; cursor: pointer;">Reset
+            Animation</button>
+    </div>
+
+    <script>
+        const counter = document.querySelector('.count-number');
+        const targetValue = +counter.getAttribute('data-target');
+        const resetBtn = document.getElementById('reset-btn');
+
+        function runCountAnimation(element, finalValue) {
+            // Check for reduced motion preference
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            if (prefersReducedMotion) {
+                element.textContent = finalValue.toLocaleString();
+                return;
+            }
+
+            let startTime;
+            const duration = 2500; // Animation duration (2.5 seconds)
+
+            function step(currentTime) {
+                if (!startTime) startTime = currentTime;
+
+                const progress = currentTime - startTime;
+                const percentage = Math.min(progress / duration, 1);
+                const currentValue = Math.floor(percentage * finalValue);
+
+                element.textContent = currentValue.toLocaleString();
+
+                if (percentage < 1) {
+                    requestAnimationFrame(step);
+                }
+            }
+            requestAnimationFrame(step);
+        }
+
+        const observerOptions = {
+            root: null, // Viewport
+            rootMargin: '0px',
+            threshold: 0.5 // Trigger when 50% of the counter is visible
+        };
+
+        let observer = new IntersectionObserver((entries, obs) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    runCountAnimation(entry.target, targetValue);
+                    obs.unobserve(entry.target); // Run once
+                }
+            });
+        }, observerOptions);
+
+        observer.observe(counter);
+
+        resetBtn.addEventListener('click', () => {
+            counter.textContent = '0';
+            // Re-observe to trigger animation again when scrolled into view (or immediately if in view)
+            observer.disconnect();
+            observer = new IntersectionObserver((entries, obs) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        runCountAnimation(entry.target, targetValue);
+                        obs.unobserve(entry.target);
+                    }
+                });
+            }, observerOptions);
+            observer.observe(counter);
+
+            // Scroll back up slightly to re-trigger if needed, or just let the user scroll
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    </script>
+
+</body>
+
+</html>
